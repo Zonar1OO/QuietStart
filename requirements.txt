@@ -1,0 +1,4 @@
+# Optional tray-icon support. QuietStart core works with the stdlib alone;
+# without these packages the tray icon is simply unavailable (see README).
+pystray>=0.19.5
+Pillow>=10.0

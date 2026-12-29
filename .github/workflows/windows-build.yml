@@ -3,6 +3,7 @@ name: Build Windows app
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -19,18 +20,56 @@ jobs:
           python-version: '3.12'
       - name: Run tests
         run: python -m unittest discover -s tests -v
-      - name: Install PyInstaller
-        run: python -m pip install pyinstaller==6.17.0
+      - name: Install PyInstaller and tray dependencies
+        run: python -m pip install pyinstaller==6.17.0 -r requirements.txt
       - name: Build executable
-        run: python -m PyInstaller --onefile --windowed --name QuietStart cleaner.py
+        run: python -m PyInstaller --onefile --windowed --name QuietStart --icon assets\quietstart.ico --version-file version_info.txt --hidden-import pystray._win32 cleaner.py
       - name: Smoke test executable
         shell: pwsh
         run: |
           $process = Start-Process -FilePath .\dist\QuietStart.exe -ArgumentList '--help' -PassThru -Wait
           if ($process.ExitCode -ne 0) { throw "Executable failed with exit code $($process.ExitCode)" }
+      - name: SHA256 checksum
+        shell: pwsh
+        run: |
+          $hash = (Get-FileHash .\dist\QuietStart.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  QuietStart.exe" | Set-Content -Encoding ascii .\dist\QuietStart.exe.sha256
+          Write-Host "SHA256: $hash"
       - uses: actions/upload-artifact@v4
         with:
           name: QuietStart-Windows
-          path: dist/QuietStart.exe
+          path: |
+            dist/QuietStart.exe
+            dist/QuietStart.exe.sha256
           if-no-files-found: error
           retention-days: 30
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: QuietStart-Windows
+          path: release-assets
+      - name: Publish GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $exe = Get-ChildItem -Recurse -Filter QuietStart.exe | Select-Object -First 1
+          if (-not $exe) { throw "QuietStart.exe not found in downloaded artifact" }
+          $files = @($exe.FullName)
+          $hashFile = Get-ChildItem -Recurse -Filter QuietStart.exe.sha256 | Select-Object -First 1
+          if ($hashFile) { $files += $hashFile.FullName }
+          $tag = $env:GITHUB_REF_NAME
+          gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag @files --clobber --repo $env:GITHUB_REPOSITORY
+          } else {
+            gh release create $tag @files --title "QuietStart $tag" --generate-notes --repo $env:GITHUB_REPOSITORY
+          }
+          if ($LASTEXITCODE -ne 0) { throw "gh release failed with exit code $LASTEXITCODE" }
