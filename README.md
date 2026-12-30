@@ -36,15 +36,6 @@ QuietStart — небольшое приложение для Windows, кото�
 - **Настройки «пропали».** Битый конфиг больше не сбрасывается молча целиком: недопустимые записи отбрасываются по одной, а исходный файл сохраняется рядом как `config.json.bak`. Причина пишется в статусе главного окна и в журнале.
 - **Нет иконки в трее.** В `.exe` она идёт из коробки. Если запускаете из исходников, установите зависимости: `pip install -r requirements.txt`.
 
-## Для разработчика
-
-```bat
-python -m unittest discover -s tests -v
-python -m PyInstaller --onefile --windowed --name QuietStart --icon assets\quietstart.ico --version-file version_info.txt --hidden-import pystray._win32 cleaner.py
-```
-
-Тег вида `v1.2.0` собирает релиз: workflow публикует `QuietStart.exe` и его SHA256 в GitHub Releases. Настройки лежат в `%APPDATA%\QuietStart\` (`config.json`, журнал, история событий, статус фоновой проверки).
-
 ## English summary
 
 QuietStart is a small, opt-in Windows helper that closes only the processes you explicitly list, after you enable it. Defaults are safe: empty list, auto-close off, force-kill off, system processes protected, no files deleted, no other program's autostart entries modified, no administrator rights required. Rules can be plain `app.exe` names (all copies) or full paths (only that exact copy, closed by PID). It can poll on an interval, do a few delayed passes right after logon for known autostart apps, pause for an hour, show a tray icon, preview what would be closed (dry-run), and keep an in-app history.
